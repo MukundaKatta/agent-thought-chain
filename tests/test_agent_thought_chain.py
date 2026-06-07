@@ -63,6 +63,7 @@ def test_thought_from_dict_round_trip():
     assert restored.kind is t.kind
     assert restored.text == t.text
     assert restored.metadata == t.metadata
+    assert restored.created_at == t.created_at
 
 
 def test_thought_repr_short():
@@ -123,6 +124,12 @@ def test_add_with_string_kind():
     c = ThoughtChain(clock=lambda: 0.0)
     t = c.add("reasoning", "From string kind.")
     assert t.kind is ThoughtKind.REASONING
+
+
+def test_add_with_invalid_string_kind_raises():
+    c = ThoughtChain(clock=lambda: 0.0)
+    with pytest.raises(ValueError):
+        c.add("not-a-real-kind", "oops")
 
 
 def test_add_assigns_incremental_ids():
@@ -325,6 +332,31 @@ def test_to_dict_round_trip():
     assert restored.all()[1].kind is ThoughtKind.REASONING
     assert restored.all()[2].kind is ThoughtKind.PLAN
     assert restored.render() == c.render()
+
+
+def test_to_dict_round_trip_continues_ids():
+    c = ThoughtChain(clock=lambda: 0.0)
+    c.observe("O")
+    c.reason("R")
+
+    restored = ThoughtChain.from_dict(c.to_dict())
+    new = restored.add(ThoughtKind.PLAN, "P")
+    assert new.id == 3
+
+
+def test_from_dict_without_next_id_avoids_id_collision():
+    # No next_id supplied and the sole thought has a non-contiguous id.
+    data = {"thoughts": [{"id": 5, "kind": "observation", "text": "x", "metadata": {}}]}
+    chain = ThoughtChain.from_dict(data)
+    new = chain.add(ThoughtKind.REASONING, "y")
+    assert new.id == 6
+    ids = [t.id for t in chain.all()]
+    assert len(ids) == len(set(ids))
+
+
+def test_from_dict_empty_without_next_id():
+    chain = ThoughtChain.from_dict({})
+    assert chain.add(ThoughtKind.CUSTOM, "first").id == 1
 
 
 def test_repr():

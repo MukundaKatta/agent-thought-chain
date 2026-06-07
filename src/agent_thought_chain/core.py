@@ -292,7 +292,13 @@ class ThoughtChain:
         for d in data.get("thoughts", []):
             t = Thought.from_dict(d)
             chain._thoughts.append(t)
-        chain._next_id = int(data.get("next_id", len(chain._thoughts) + 1))
+        if "next_id" in data:
+            chain._next_id = int(data["next_id"])
+        else:
+            # Derive from the existing IDs so freshly added thoughts never
+            # collide with restored ones (count is wrong for non-contiguous IDs).
+            highest = max((t.id for t in chain._thoughts), default=0)
+            chain._next_id = highest + 1
         return chain
 
     def __repr__(self) -> str:
